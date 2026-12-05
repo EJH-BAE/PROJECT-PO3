@@ -64,6 +64,8 @@ The /code folder contains a README that instructs the training processes (in Eng
 PROJECT-PO3의 코드는 [/code](/code/) 폴더에 위치하고 있습니다.
 이 폴더는 추가로, 훈련 과정을 설명하는 영어 README를 포함합니다.
 
+---
+
 The `.command` files below are command execution files for multiple command processes.
 아래의 `.command` 파일들은 여러 명령을 한번에 실행하기 위해, 간단히 만들어진 단계별 실행 파일입니다.
 
@@ -75,6 +77,8 @@ The `.command` files below are command execution files for multiple command proc
 - [`test_vocabulary.command`](/code/test_vocabulary.command) : 학습을 멈춘 뒤 WSL 서버 대화 모델의 한국어 / 영어 어휘 뜻, 단어 구별, 문장 활용을 시험 | After pausing training on WSL server, test Korean / English word definition, word distinction, and sentence utilization
 - [`remote_code_adapter_train.command`](/code/remote_code_adapter_train.command) : 대화 평가 뒤 WSL 서버에서 대화 모델을 고정하고 별도 코드 레이어를 학습 | Evaluate chat model, then pin the chat model and train a seperate code layer over it
 - [`remote_code_adapter_test.command`](/code/remote_code_adapter_test.command) : WSL 서버에서 코드 어댑터의 코드 생성 예시를 확인 | Evaluate code adapter reply example on WSL server
+
+---
 
 The `.py` files below are Python files that create the programs the `.command` files execute.
 

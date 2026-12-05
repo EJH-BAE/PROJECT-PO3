@@ -1,5 +1,18 @@
 <img src="images/banner.png">    
 
+> [!WARNING]
+> This project is in progress and may be incorrect.
+> PROJECT PO3 is a personal LLM project purely for engineering and studying, there may be issues or errors-do not trust the code and commands.
+
+> [!IMPORTANT]
+> PROJECT PO3 was progressed with an ASUS TUF A14 (2025, Ryzen 7 260 / RTX 5060 Laptop 8GB GPU) to train and a MacBook Air (M2, 2022) to monitor the training.
+> If the specs do not meet the requirements below, the training may not be progressed normally.
+> - AMD Ryzen 7 260 (3.8Ghz+)
+> - NVIDIA GeForce RTX 5060 Laptop GPU (8GB+)
+> - 32GB+ RAM
+> - 512GB+ SSD
+> The monitoring has to be progressed on **macOS Tahoe** or newer.
+> The training remote server needs WSL2 and Tailscale installed on it.
 
 ## Description | 설명
 

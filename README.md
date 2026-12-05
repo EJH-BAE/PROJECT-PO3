@@ -58,4 +58,29 @@ While we were training, we decided to use some larger and more datasets and use 
 
 ## Code | 코드
 
-The code for PROJECT-PO3 is located in [this folder](/code/)
+The code for PROJECT-PO3 is located in [/code](/code/).
+The /code folder contains a README that instructs the training processes (in English).
+
+PROJECT-PO3의 코드는 [/code](/code/) 폴더에 위치하고 있습니다.
+이 폴더는 추가로, 훈련 과정을 설명하는 영어 README를 포함합니다.
+
+The `.command` files below are command execution files for multiple command processes.
+아래의 `.command` 파일들은 여러 명령을 한번에 실행하기 위해, 간단히 만들어진 단계별 실행 파일입니다.
+
+- [`setup.command`](/code/setup.command) : `.venv` 가상환경 생성 후 의존성 설치 | Requirements installation after `.venv` environment installation
+- [`prepare_data.command`](/code/prepare_data.command) : HF 로그인 / 이용 조건 확인 후 데이터 준비 | Data preparation after HF login and dataset access check
+- [`conversation_train.command`](/code/conversation_train.command) : 한국어 / 영어 데이터 검색, 출처별 승인, 코퍼스 준비 후 WSL 서버에서 대화 모델 학습 | Korean / English data search, access check, corpus preparation & language model training on WSL server
+- [`test_po3_chat.command`](/code/test_po3_chat.command) : 학습을 멈춘 뒤 WSL 서버에서 한국어 / 영어 대화 직접 시험 | Pause training and test Korean / English chat on WSL server
+- [`remote_chat_test.command`](/code/remote_chat_test.command) : (Same as `test_po3_chat.command`)
+- [`test_vocabulary.command`](/code/test_vocabulary.command) : 학습을 멈춘 뒤 WSL 서버 대화 모델의 한국어 / 영어 어휘 뜻, 단어 구별, 문장 활용을 시험 | After pausing training on WSL server, test Korean / English word definition, word distinction, and sentence utilization
+- [`remote_code_adapter_train.command`](/code/remote_code_adapter_train.command) : 대화 평가 뒤 WSL 서버에서 대화 모델을 고정하고 별도 코드 레이어를 학습 | Evaluate chat model, then pin the chat model and train a seperate code layer over it
+- [`remote_code_adapter_test.command`](/code/remote_code_adapter_test.command) : WSL 서버에서 코드 어댑터의 코드 생성 예시를 확인 | Evaluate code adapter reply example on WSL server
+
+The `.py` files below are Python files that create the programs the `.command` files execute.
+
+- [`train_po3_code_adapter.py`](/code/train_po3_code_adapter.py): 대화 체크포인트 위에 추가되는 코드 레이어만 학습 | Only train the seperate code layer over the language model
+- [`generate_po3_code.py`](/code/generate_po3_code.py): 고정된 대화 모델과 학습된 코드 어댑터를 결합해 예시 코드 생성 | Combine the language model and the code adapter to generate example code
+- [`prepare_po3_chat_data.py`](/code/prepare_po3_chat_data.py): 대화 데이터 출처, 라이선스 승인, assistant-only 학습/검증 자료 준비 | Prepare chat data source, license access, and assistant-only train / confirm data
+- [`train_po3_chat.py`](/code/train_po3_chat.py): 대화 역할 형식, assistant 응답만을 대상으로 하는 손실, 한국어/영어 균형 학습과 언어별 검증 손실 훈련 | Training of chat templates, losses based on only assistant replies, and Korean / English balance & losses by language
+- [`generate_po3_chat.py`](/code/generate_po3_chat.py): 저장된 대화 모델과 직접 대화 | Chat with saved language model
+- [`prepare_hf_corpus.py`](/code/prepare_hf_corpus.py): 다국어 코드셋을 스트리밍하고 라이선스·크기 제한에 맞춰 통합 데이터 준비 | Prepare Hugging Face dataset corpuses

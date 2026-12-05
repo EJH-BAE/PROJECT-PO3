@@ -1,0 +1,5 @@
+datasets>=2.19,<4.0
+huggingface_hub>=0.26
+httpx>=0.27
+numpy>=1.24
+tokenizers>=0.22.2

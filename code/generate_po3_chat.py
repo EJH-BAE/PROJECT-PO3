@@ -22,9 +22,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=50)
+    parser.add_argument("--repetition-penalty", type=float, default=1.15,
+                        help="Penalty applied to recently generated tokens to reduce repetition.")
+    parser.add_argument("--repetition-context", type=int, default=64,
+                        help="Number of previous tokens to consider for repetition penalty.")
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     return parser
-
 
 def load_chat_model(model_dir: Path, device: torch.device) -> tuple[
     Po3LanguageModel, Tokenizer
@@ -51,6 +54,23 @@ def load_chat_model(model_dir: Path, device: torch.device) -> tuple[
     return model, tokenizer
 
 
+def _apply_repetition_penalty(
+    logits: torch.Tensor,
+    generated: list[int],
+    penalty: float,
+    context_size: int,
+) -> torch.Tensor:
+    if penalty <= 1.0 or not generated:
+        return logits
+    window = generated[-context_size:]
+    for token_id in set(window):
+        if logits[token_id] < 0:
+            logits[token_id] *= penalty
+        else:
+            logits[token_id] /= penalty
+    return logits
+
+
 def generate_reply(
     model: Po3LanguageModel,
     tokenizer: Tokenizer,
@@ -58,6 +78,8 @@ def generate_reply(
     max_new_tokens: int,
     temperature: float,
     top_k: int,
+    repetition_penalty: float,
+    repetition_context: int,
     device: torch.device,
     history: list[dict[str, str]] | None = None,
 ) -> str:
@@ -67,6 +89,7 @@ def generate_reply(
     end_document_id = tokenizer.token_to_id(END_OF_DOCUMENT)
     if None in (user_id, assistant_id, end_turn_id, end_document_id):
         raise ValueError("The tokenizer is missing required chat special tokens.")
+
     messages = [*(history or []), {"role": "user", "content": prompt}]
     chunks: list[list[int]] = []
     for message in messages:
@@ -76,33 +99,44 @@ def generate_reply(
         chunks.append(
             [
                 message_role_id,
-                *tokenizer.encode(
-                    message["content"], add_special_tokens=False
-                ).ids,
+                *tokenizer.encode(message["content"], add_special_tokens=False).ids,
                 int(end_turn_id),
             ]
         )
+
+    # Trim oldest chunks until the prompt fits in context.
     while len(chunks) > 1 and sum(map(len, chunks)) + 1 > model.config.context_length:
         chunks = chunks[2:] if len(chunks) > 2 else chunks[1:]
     prompt_ids = [token for chunk in chunks for token in chunk]
+
+    # If a single user message is too long, truncate its content.
     if len(prompt_ids) + 1 > model.config.context_length:
         latest_user = chunks[-1]
         room_for_content = model.config.context_length - 3
         prompt_ids = [
             int(user_id),
-            *(
-                latest_user[1:-1][-room_for_content:]
-                if room_for_content
-                else []
-            ),
+            *(latest_user[1:-1][-room_for_content:] if room_for_content else []),
             int(end_turn_id),
         ]
+
+    # Start generation with the assistant role token.
     prompt_ids.append(int(assistant_id))
     generated: list[int] = []
+    forbidden_ids = {int(user_id), int(assistant_id)}
+
     with torch.inference_mode():
         for _ in range(max_new_tokens):
             context = torch.tensor([prompt_ids], device=device, dtype=torch.long)
             logits = model(context)[0, -1].float()
+
+            # Never emit role tokens during generation.
+            logits[list(forbidden_ids)] = float("-inf")
+
+            # Repetition penalty on recently generated tokens.
+            logits = _apply_repetition_penalty(
+                logits, generated, repetition_penalty, repetition_context
+            )
+
             if temperature == 0:
                 next_id = int(torch.argmax(logits).item())
             else:
@@ -112,12 +146,18 @@ def generate_reply(
                     logits[logits < cutoff] = float("-inf")
                 probabilities = torch.softmax(logits, dim=-1)
                 next_id = int(torch.multinomial(probabilities, num_samples=1).item())
+
+            # Stop on end-of-turn or end-of-document.
             if next_id in (end_turn_id, end_document_id):
                 break
+
             generated.append(next_id)
             prompt_ids.append(next_id)
+
+            # Keep the sliding window within context length.
             if len(prompt_ids) > model.config.context_length:
-                prompt_ids = prompt_ids[-model.config.context_length :]
+                prompt_ids = prompt_ids[-model.config.context_length:]
+
     return tokenizer.decode(generated, skip_special_tokens=True).strip()
 
 
@@ -128,6 +168,8 @@ def run(args: argparse.Namespace) -> int:
         raise ValueError("--temperature cannot be negative.")
     if args.top_k < 0:
         raise ValueError("--top-k cannot be negative.")
+    if args.repetition_penalty < 1.0:
+        raise ValueError("--repetition-penalty must be >= 1.0.")
     if args.device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA is unavailable; choose --device cpu or fix the WSL2 GPU setup.")
     device = torch.device(args.device)
@@ -141,6 +183,8 @@ def run(args: argparse.Namespace) -> int:
                 args.max_new_tokens,
                 args.temperature,
                 args.top_k,
+                args.repetition_penalty,
+                args.repetition_context,
                 device,
             )
         )
@@ -163,6 +207,8 @@ def run(args: argparse.Namespace) -> int:
             args.max_new_tokens,
             args.temperature,
             args.top_k,
+            args.repetition_penalty,
+            args.repetition_context,
             device,
             history,
         )

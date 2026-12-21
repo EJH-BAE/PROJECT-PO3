@@ -12,7 +12,7 @@ fi
 TRAIN_ARGS=(
   "$PROJECT_DIR/train_po3_code_adapter.py"
   --base-model-dir "$PROJECT_DIR/runs/po3-chat"
-  --data-dir "$PROJECT_DIR/data/po3-84m-corpus"
+  --data-dir "$PROJECT_DIR/data/po3-code-official"
   --output-dir "$PROJECT_DIR/runs/po3-code-adapter"
   --infinite
   --batch-size 1

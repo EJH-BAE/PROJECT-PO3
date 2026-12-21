@@ -16,7 +16,7 @@ finish() {
 }
 trap finish EXIT
 
-DATA_DIR="$PROJECT_DIR/data/po3-84m-corpus"
+DATA_DIR="$PROJECT_DIR/data/po3-code-official"
 if [[ ! -d "$DATA_DIR" || ! -f "$DATA_DIR/.metadata/manifest.jsonl" ]]; then
   printf 'The prepared, provenance-tracked code corpus is missing: %s\n' "$DATA_DIR" >&2
   exit 1
@@ -82,7 +82,7 @@ rsync -av \
 rsync -av \
   "$PROJECT_DIR/tests/test_po3_code_adapter.py" \
   "$REMOTE_TARGET:PROJECT_PO3/tests/"
-rsync -av "$DATA_DIR/" "$REMOTE_TARGET:PROJECT_PO3/data/po3-84m-corpus/"
+rsync -av "$DATA_DIR/" "$REMOTE_TARGET:PROJECT_PO3/data/po3-code-official/"
 
 if ! ssh "$REMOTE_TARGET" 'test -f ~/PROJECT_PO3/.venv-torch/.po3_cuda_ready'; then
   printf '\nSetting up PyTorch/CUDA in WSL; this may take a while.\n'

@@ -295,6 +295,19 @@ class ChatTrainingTests(unittest.TestCase):
                 text=True,
             )
             self.assertIn("Epoch 2 / 2 - ", resumed.stdout)
+            # A split epoch must reproduce the uninterrupted AdamW updates.
+            from safetensors.torch import load_file
+            import torch
+
+            split = root / "split"
+            partial = [str(split) if arg == str(output) else arg for arg in command]
+            subprocess.run(partial + ["--max-steps", "3"], check=True, capture_output=True)
+            subprocess.run(partial + ["--resume", "--epochs", "2"], check=True, capture_output=True)
+            expected = load_file(str(output / "model.safetensors"))
+            actual = load_file(str(split / "model.safetensors"))
+            for name in expected:
+                torch.testing.assert_close(expected[name], actual[name], atol=0, rtol=0)
+
             from unittest.mock import patch
 
             import train_po3_chat

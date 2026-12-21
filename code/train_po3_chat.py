@@ -7,7 +7,10 @@ import argparse
 import hashlib
 import json
 import random
+import signal
 import sys
+import os
+import tempfile
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -62,6 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--precision", choices=("bf16", "fp16", "fp32"), default="bf16")
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
+    parser.add_argument("--save-interval", type=int, default=1000)
+    parser.add_argument("--max-steps", type=int, help="Stop after this many additional updates.")
     parser.add_argument("--resume", action="store_true")
     return parser
 
@@ -293,22 +298,36 @@ def save_config(
     temporary_path.replace(output_dir / "config.json")
 
 
-def save_checkpoint(
-    model: Po3LanguageModel,
-    config: ModelConfig,
-    output_dir: Path,
-    metadata: dict[str, Any],
-    step: int,
-    epoch: int,
-) -> None:
-    temporary_path = output_dir / "model.tmp.safetensors"
-    weights = {
-        key: value.detach().to(device="cpu").contiguous()
-        for key, value in model.state_dict().items()
-    }
-    save_file(weights, str(temporary_path))
-    temporary_path.replace(output_dir / "model.safetensors")
-    save_config(config, output_dir, metadata, step, epoch)
+def file_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def save_checkpoint(model, output_dir, metadata, step, epoch, training_state):
+    # Keep a recoverable previous generation even if the disk fills mid-save.
+    with tempfile.TemporaryDirectory(dir=output_dir.parent) as temporary:
+        stage = Path(temporary)
+        weights = {key: value.detach().cpu().contiguous()
+                   for key, value in model.state_dict().items()}
+        save_file(weights, str(stage / "model.safetensors"))
+        torch.save(training_state, stage / "training.pt")
+        files = ("model.safetensors", "training.pt")
+        hashes = {name: file_digest(stage / name) for name in files}
+        hashes["tokenizer.json"] = file_digest(output_dir / "tokenizer.json")
+        save_config(model.config, stage, dict(metadata, checkpoint_hashes=hashes), step, epoch)
+        if (output_dir / "model.safetensors").exists():
+            backup = output_dir.with_name(output_dir.name + ".previous")
+            backup.mkdir(exist_ok=True)
+            for name in (*files, "tokenizer.json", "config.json"):
+                if (output_dir / name).exists():
+                    link = stage / ("old-" + name)
+                    os.link(output_dir / name, link)
+                    link.replace(backup / name)
+        for name in (*files, "config.json"):
+            (stage / name).replace(output_dir / name)
 
 
 def _format_duration(seconds: float) -> str:
@@ -362,7 +381,8 @@ def run(args: argparse.Namespace) -> int:
     if args.device == "cuda":
         torch.cuda.manual_seed_all(args.seed)
         torch.set_float32_matmul_precision("high")
-    rng = random.Random(args.seed)
+    if args.save_interval < 1 or (args.max_steps is not None and args.max_steps < 1):
+        raise ValueError("Step limits must be positive.")
     device = torch.device(args.device)
     data_fingerprint = corpus_fingerprint(args.data_dir)
     with (args.data_dir / "dataset_summary.json").open(
@@ -400,6 +420,11 @@ def run(args: argparse.Namespace) -> int:
                 raise ValueError(
                     f"Cannot resume: saved {key} differs from this run's chat corpus or settings."
                 )
+        hashes = saved_values.get("checkpoint_hashes")
+        if hashes is not None:
+            for name in ("model.safetensors", "training.pt", "tokenizer.json"):
+                if file_digest(args.output_dir / name) != hashes[name]:
+                    raise ValueError(f"Checkpoint mismatch in {name}. Check the .previous backup.")
         tokenizer = Tokenizer.from_file(str(tokenizer_path))
         config = ModelConfig(
             **{
@@ -457,6 +482,7 @@ def run(args: argparse.Namespace) -> int:
     if args.resume:
         state = load_file(str(args.output_dir / "model.safetensors"), device="cpu")
         model.load_state_dict(state, strict=True)
+        del state
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     autocast_dtype = {
         "bf16": torch.bfloat16,
@@ -475,7 +501,7 @@ def run(args: argparse.Namespace) -> int:
     if args.device == "cuda":
         print(f"GPU: {torch.cuda.get_device_name(device)}")
     print(
-        f"Fresh chat model: {sum(parameter.numel() for parameter in model.parameters()):,} "
+        f"Chat model: {sum(parameter.numel() for parameter in model.parameters()):,} "
         f"parameters; {len(training_windows):,} training windows "
         f"(ko={training_counts['ko']:,}, en={training_counts['en']:,}); "
         f"{len(validation_windows):,} validation windows "
@@ -494,27 +520,59 @@ def run(args: argparse.Namespace) -> int:
             if source.get("samples", 0)
         )
     )
-    if not args.resume:
-        save_config(config, args.output_dir, metadata, 0, 0)
+    cursor = 0
+    epoch_loss_sum = 0.0
+    epoch_target_count = 0
+    if args.resume and hashes is not None:
+        progress = torch.load(args.output_dir / "training.pt", map_location="cpu", weights_only=True)
+        optimizer.load_state_dict(progress["optimizer"])
+        if scaler.is_enabled() and progress["scaler"]:
+            scaler.load_state_dict(progress["scaler"])
+        cursor = progress["cursor"]
+        epoch_loss_sum = progress["loss_sum"]
+        epoch_target_count = progress["target_count"]
+        if not 0 <= cursor <= balanced_windows:
+            raise ValueError("Invalid position in the saved epoch.")
+        del progress
     elif args.resume:
-        print("Weights resumed; optimizer state starts fresh.")
+        print("Legacy weights restored. Starting AdamW and the next epoch from scratch.")
+    else:
+        save_config(config, args.output_dir, metadata, 0, 0)
+    print(f"Completed epochs: {starting_epoch}, global step: {starting_step}, "
+          f"next window offset: {cursor}", flush=True)
 
     max_epoch = float("inf") if args.infinite else starting_epoch + args.epochs
     epoch = starting_epoch
     completed_epoch = starting_epoch
     global_step = starting_step
     epoch_durations: list[float] = []
+    def checkpoint():
+        save_checkpoint(model, args.output_dir, metadata, global_step, completed_epoch, {
+            "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(),
+            "cursor": cursor, "loss_sum": epoch_loss_sum, "target_count": epoch_target_count,
+        })
+        print(f"Saved step {global_step} (window {cursor}).", flush=True)
+
+    stop_requested = False
+
+    def request_stop(signum, frame):
+        nonlocal stop_requested
+        stop_requested = True
+
+    previous_handler = signal.signal(signal.SIGINT, request_stop)
     try:
         while epoch < max_epoch:
             epoch += 1
             epoch_started = time.perf_counter()
-            epoch_indices = make_balanced_epoch_indices(training_windows, rng)
-            epoch_loss_sum = 0.0
-            epoch_target_count = 0
+            epoch_indices = make_balanced_epoch_indices(
+                training_windows, random.Random(args.seed + epoch)
+            )
             recent_loss_sum = 0.0
             recent_target_count = 0
             model.train()
-            for batch_start in range(0, len(epoch_indices), args.batch_size):
+            for batch_start in range(cursor, len(epoch_indices), args.batch_size):
+                if stop_requested:
+                    raise KeyboardInterrupt
                 inputs, targets = batch_from_windows(
                     training_windows,
                     epoch_indices,
@@ -544,7 +602,15 @@ def run(args: argparse.Namespace) -> int:
                 epoch_target_count += target_count
                 recent_loss_sum += loss_value * target_count
                 recent_target_count += target_count
-                if global_step % args.log_interval == 0:
+                cursor = min(batch_start + args.batch_size, len(epoch_indices))
+                if stop_requested:
+                    raise KeyboardInterrupt
+                if args.max_steps and global_step - starting_step >= args.max_steps and cursor < balanced_windows:
+                    checkpoint()
+                    return 0
+                if global_step % args.save_interval == 0 and cursor < balanced_windows:
+                    checkpoint()
+                if global_step % args.log_interval == 0 or global_step == starting_step + 1:
                     print(
                         f"epoch {epoch} step {batch_start // args.batch_size + 1}"
                         f"/{steps_per_epoch} | assistant train loss "
@@ -563,10 +629,11 @@ def run(args: argparse.Namespace) -> int:
                 device,
                 autocast_dtype,
             )
-            save_checkpoint(
-                model, config, args.output_dir, metadata, global_step, epoch
-            )
             completed_epoch = epoch
+            mean_train_loss = epoch_loss_sum / epoch_target_count
+            cursor = epoch_target_count = 0
+            epoch_loss_sum = 0.0
+            checkpoint()
             elapsed = time.perf_counter() - epoch_started
             epoch_durations.append(elapsed)
             remaining = 1 if args.infinite else max(0, max_epoch - epoch)
@@ -580,26 +647,18 @@ def run(args: argparse.Namespace) -> int:
             total_epochs = "(inf)" if args.infinite else str(max_epoch)
             print(
                 f"Epoch {epoch} / {total_epochs} - "
-                f"loss {epoch_loss_sum / epoch_target_count:.4f} | "
+                f"loss {mean_train_loss:.4f} | "
                 f"{' | '.join(val_parts)} | dataset : {dataset_names} | "
                 f"ETA : {eta} | {elapsed:.1f}s",
                 flush=True,
             )
+            if stop_requested or (args.max_steps and global_step - starting_step >= args.max_steps):
+                break
     except KeyboardInterrupt:
-        print("\nCtrl+C received. Saving the latest chat checkpoint...", file=sys.stderr)
-        save_checkpoint(
-            model,
-            config,
-            args.output_dir,
-            metadata,
-            global_step,
-            completed_epoch,
-        )
-        print(
-            f"Stopped during epoch {epoch} after {global_step} steps; "
-            f"checkpoint saved to {args.output_dir}."
-        )
+        checkpoint()
         return 130
+    finally:
+        signal.signal(signal.SIGINT, previous_handler)
     print(f"Saved chat model to {args.output_dir}")
     return 0
 

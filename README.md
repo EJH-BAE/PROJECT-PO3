@@ -97,4 +97,6 @@ The `.py` files below are Python files that create the programs the `.command` f
 
 ( The logs are started from 'EPOCH 47' due to server change )
 
+---
+
 [EPOCH 47] loss 2.3962 val-loss 2.6664 korean-loss 2.8215 english-loss 2.5113

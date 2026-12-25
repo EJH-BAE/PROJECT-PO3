@@ -91,3 +91,10 @@ The `.py` files below are Python files that create the programs the `.command` f
 - [`train_po3_chat.py`](/code/train_po3_chat.py): 대화 역할 형식, assistant 응답만을 대상으로 하는 손실, 한국어/영어 균형 학습과 언어별 검증 손실 훈련 | Training of chat templates, losses based on only assistant replies, and Korean / English balance & losses by language
 - [`generate_po3_chat.py`](/code/generate_po3_chat.py): 저장된 대화 모델과 직접 대화 | Chat with saved language model
 - [`prepare_hf_corpus.py`](/code/prepare_hf_corpus.py): 다국어 코드셋을 스트리밍하고 라이선스·크기 제한에 맞춰 통합 데이터 준비 | Prepare Hugging Face dataset corpuses
+
+
+## Pre-training logs | Pre-training 로그
+
+( The logs are started from 'EPOCH 47' due to server change )
+
+[EPOCH 47] loss 2.3962 val-loss 2.6664 korean-loss 2.8215 english-loss 2.5113

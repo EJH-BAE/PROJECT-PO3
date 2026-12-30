@@ -2,7 +2,7 @@
 
 > [!WARNING]
 > This project is in progress and may be incorrect.
-> PROJECT PO3 is a personal LLM project purely for engineering and studying, there may be issues or errors-do not fully trust the code and commands.
+> PROJECT PO3 is a personal LLM project purely for engineering and studying, results may contain errors.
 
 > [!IMPORTANT]
 > PROJECT PO3 was progressed with an ASUS TUF A14 (2025, Ryzen 7 260 / RTX 5060 Laptop 8GB GPU) to train and a MacBook Air (M2, 2022) to monitor the training.
@@ -58,6 +58,12 @@ While we were training, we decided to use some larger and more datasets and use 
     'tokenizer_grammar_count' : 19072
 }
 ```
+
+## Model training | 모델 학습
+
+The current main branch does not include the PO3 training code, PO3 Agent source files, datasets, or model weights. The training notes above describe past experiments.
+
+현재 main 브랜치에는 PO3 학습 코드, PO3 Agent 소스, 학습 데이터, 모델 가중치가 포함되어 있지 않습니다. 위의 학습 환경과 과정은 진행한 실험에 대한 기록입니다.
 
 ## Pre-training logs | Pre-training 로그
 

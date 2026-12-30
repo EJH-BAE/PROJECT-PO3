@@ -21,8 +21,4 @@ The code adapter is an experimental addition, not a claim of production-level co
 
 During code training, the conversational model is frozen. Only the new code layer is optimized and saved separately. The original conversation checkpoint is not overwritten.
 
-The intended training machine is an NVIDIA CUDA GPU in WSL2. A Mac can prepare datasets and connect to WSL over SSH/Tailscale.
-
-## Limitations
-
-This is a small research experiment trained from random initialization, not a pretrained foundation model. The adapter learns next-token code continuation from a bounded corpus; it does not guarantee executable code, broad language coverage, factual responses, or safe behavior. Evaluate generations and run suitable tests before relying on outputs.
+This directory documents the model architecture. This revision excludes the training pipeline and the macOS Agent source files.

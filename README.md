@@ -13,6 +13,9 @@
 > - 512GB+ SSD
 > The monitoring has to be progressed on **macOS Tahoe** or newer.
 > The training remote server needs WSL2 and Tailscale installed on it.
+>
+> **<2026. 12. 20. 변경사항>**
+> 노트북 수명 단축이 우려되어 저사양 본체에 Ubuntu Server를 구축하여 CPU 학습을 진행하였습니다. (Batch Size 16)
 
 ## Description | 설명
 

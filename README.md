@@ -1,4 +1,8 @@
-<img src="images/banner.png">    
+<img src="images/banner.png">
+
+[기술 비교 문서 · Technical comparison](./COMPARISON.md) · [모델 비교 체험 · Interactive comparison](https://projectpo3.pages.dev/compare)
+
+PO3의 대화 기본형과 코드 결합형을 KoGPT2, Pythia-70M, GPT-2, SmolLM2-135M과 같은 산식으로 비교합니다. 구조와 이론 용량, 내부 학습 기록을 구분해 제시합니다.
 
 > [!WARNING]
 > This project is in progress and may be incorrect.
@@ -46,18 +50,19 @@ While we were training, we decided to use some larger and more datasets and use 
 
 ## Model Specs | 모델 스펙
 
-```python
-{
-    'structure' : 'Decoder-only Transformer',
-    'parameter' : 84170000,
-    'layer' : 12,
-    'width' : 640,
-    'attention_head' : 10,
-    'dimensions_per_attention_head' : 64,
-    'length' : 1024,
-    'tokenizer_grammar_count' : 19072
-}
-```
+| Specification | PO3 base | PO3 + Code |
+| --- | ---: | ---: |
+| Architecture | Decoder-only Transformer | Decoder-only Transformer |
+| Total parameters | 84,151,040 | 89,074,560 |
+| Trainable in this stage | 84,151,040 | 4,923,520 |
+| Blocks | 12 | 12 frozen + 1 |
+| Hidden width | 640 | 640 |
+| Attention | 10 × 64 | 10 × 64 |
+| FFN width | 2,560 | 2,560 |
+| Context (tokens) | 1,024 | 1,024 |
+| Vocabulary rows | 19,072 | 19,072 |
+
+The base count includes 59,082,240 block parameters, 24,412,160 input and output weights, 655,360 learned position weights and 1,280 final normalization parameters. The separate code block accounts for 5.53% of the combined model. [Counting method and scope](./COMPARISON.md)
 
 ## Model training | 모델 학습
 

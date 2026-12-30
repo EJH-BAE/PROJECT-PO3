@@ -66,3 +66,4 @@ While we were training, we decided to use some larger and more datasets and use 
 ---
 
 [EPOCH 47] loss 2.3962 val-loss 2.6664 korean-loss 2.8215 english-loss 2.5113
+[EPOCH 48] loss 2.0440 val-loss 2.4725 korean-loss 2.4889 English-loss 2.4562

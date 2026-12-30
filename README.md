@@ -2,7 +2,7 @@
 
 > [!WARNING]
 > This project is in progress and may be incorrect.
-> PROJECT PO3 is a personal LLM project purely for engineering and studying, there may be issues or errors-do not trust the code and commands.
+> PROJECT PO3 is a personal LLM project purely for engineering and studying, there may be issues or errors-do not fully trust the code and commands.
 
 > [!IMPORTANT]
 > PROJECT PO3 was progressed with an ASUS TUF A14 (2025, Ryzen 7 260 / RTX 5060 Laptop 8GB GPU) to train and a MacBook Air (M2, 2022) to monitor the training.

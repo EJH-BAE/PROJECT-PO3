@@ -76,5 +76,5 @@ The current main branch does not include the PO3 training code, PO3 Agent source
 
 ---
 
-[EPOCH 47] loss 2.3962 val-loss 2.6664 korean-loss 2.8215 english-loss 2.5113
+[EPOCH 47] loss 2.3962 val-loss 2.6664 korean-loss 2.8215 english-loss 2.5113 <br/>
 [EPOCH 48] loss 2.0440 val-loss 2.4725 korean-loss 2.4889 English-loss 2.4562
